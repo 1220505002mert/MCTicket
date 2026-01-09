@@ -1,9 +1,13 @@
-﻿namespace MCTicket.Models
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace MCTicket.Models
 {
    
     public class Reservation
     {
+        [Key]
         public string PNR { get; set; } = "";
+
         public string TripId { get; set; } = "";
         public DateTime ReservationDate { get; set; }
 

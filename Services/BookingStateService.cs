@@ -2,7 +2,7 @@
 
 namespace MCTicket.Services
 {
-    //*14
+    
     public class BookingStateService
     {
         public Trip? SelectedTrip { get; set; }

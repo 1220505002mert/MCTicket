@@ -1,72 +1,52 @@
-﻿using MCTicket.Models;
-using System.Net.Http.Json;
+﻿using MCTicket.Data;
+using MCTicket.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace MCTicket.Services
 {
-   
     public class TripService
     {
-        private readonly HttpClient _httpClient;
+        private readonly AppDbContext _context;
 
-        
-        private List<Trip>? _trips;
-
-        //*1
-
-        public TripService(HttpClient httpClient)
+        public TripService(AppDbContext context)
         {
-            _httpClient = httpClient;
+            _context = context;
         }
 
-      //*2
-        private async Task<List<Trip>> GetAllTripsAsync()
+        public async Task<List<Trip>> GetAllTripsAsync()
         {
-            if (_trips == null)
-            {
-                
-                var response = await _httpClient.GetFromJsonAsync<List<Trip>>("data/trips.json");
-
-                //*3
-                _trips = response ?? new List<Trip>();
-            }
-            return _trips;
+            
+            return await _context.Trips.ToListAsync();
         }
 
-        
         public async Task<List<Trip>> SearchTripsAsync(string departureCity, string arrivalCity, DateTime date)
         {
-            var allTrips = await GetAllTripsAsync();
-
-            
             var searchDate = date.Date;
 
-            return allTrips
+            
+            return await _context.Trips
                 .Where(t =>
-                    t.DepartureCity.Equals(departureCity, StringComparison.OrdinalIgnoreCase) &&
-                    t.ArrivalCity.Equals(arrivalCity, StringComparison.OrdinalIgnoreCase) &&
+                    t.DepartureCity == departureCity &&
+                    t.ArrivalCity == arrivalCity &&
                     t.DepartureTime.Date == searchDate)
-                .ToList();
+                .ToListAsync();
         }
 
-       
         public async Task<Trip?> GetTripByIdAsync(string id)
         {
-            var allTrips = await GetAllTripsAsync();
-            return allTrips.FirstOrDefault(t => t.Id == id);
+            return await _context.Trips.FirstOrDefaultAsync(t => t.Id == id);
         }
 
-        
         public async Task<List<string>> GetCitiesAsync()
         {
-            var allTrips = await GetAllTripsAsync();
-
-            var departureCities = allTrips.Select(t => t.DepartureCity);
-            var arrivalCities = allTrips.Select(t => t.ArrivalCity);
+            
+            var departureCities = await _context.Trips.Select(t => t.DepartureCity).Distinct().ToListAsync();
+            var arrivalCities = await _context.Trips.Select(t => t.ArrivalCity).Distinct().ToListAsync();
 
             return departureCities
-                .Union(arrivalCities) 
-                .Distinct()           
-                .OrderBy(city => city)  
+                .Union(arrivalCities)
+                .Distinct()
+                .OrderBy(c => c)
                 .ToList();
         }
     }

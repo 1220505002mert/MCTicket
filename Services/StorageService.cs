@@ -1,49 +1,39 @@
-﻿using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage; 
+﻿using MCTicket.Data;
 using MCTicket.Models;
-using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 
 namespace MCTicket.Services
 {
-    
     public class StorageService
     {
+        private readonly AppDbContext _context;
 
-        //**15
-        private readonly ProtectedLocalStorage _localStorage;
-        private const string ReservationKey = "MCTICKET_ALL_RESERVATIONS";
-
-        public StorageService(ProtectedLocalStorage localStorage)
+        public StorageService(AppDbContext context)
         {
-            _localStorage = localStorage;
+            _context = context;
         }
-
-        //*17 
 
         public async Task<List<Reservation>> GetReservationsAsync()
         {
-            try
-            {
-                var result = await _localStorage.GetAsync<List<Reservation>>(ReservationKey);
-                return result.Success && result.Value != null ? result.Value : new List<Reservation>();
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"LocalStorage okuma hatası: {ex.Message}");
-                return new List<Reservation>();
-            }
+            
+            return await _context.Reservations
+                .Include(r => r.Passengers)
+                .Include(r => r.SavedTrip)
+                .OrderByDescending(r => r.ReservationDate)
+                .ToListAsync();
         }
 
-        //**16
         public async Task SaveReservationAsync(Reservation newReservation)
         {
-           
-            var allReservations = await GetReservationsAsync();
-
-          
-            allReservations.Add(newReservation);
-
             
-            await _localStorage.SetAsync(ReservationKey, allReservations);
+            if (newReservation.SavedTrip != null)
+            {
+                
+                _context.Entry(newReservation.SavedTrip).State = EntityState.Unchanged;
+            }
+
+            _context.Reservations.Add(newReservation);
+            await _context.SaveChangesAsync();
         }
     }
 }

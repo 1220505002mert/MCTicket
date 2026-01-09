@@ -23,6 +23,10 @@ namespace MCTicket.Models
     //*13
     public class PassengerInfo
     {
+
+        public int Id { get; set; }
+
+        
         [Required(ErrorMessage = "Ad alanı zorunludur.")]
         [StringLength(50, ErrorMessage = "Ad çok uzun.")]
         public string FirstName { get; set; } = "";
