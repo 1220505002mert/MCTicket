@@ -1,0 +1,233 @@
+﻿@page "/checkout"
+@rendermode InteractiveServer
+
+@using MCTicket.Models
+@using MCTicket.Services
+@using System.ComponentModel.DataAnnotations
+
+@inject BookingStateService BookingState
+@inject NavigationManager NavigationManager
+
+
+@inject StorageService StorageService
+
+
+
+<div class="checkout-wrapper">
+    <div class="checkout-container">
+
+        @if (!isReady)
+        {
+            <div class="checkout-loading">Yükleniyor...</div>
+        }
+        else
+        {
+            
+            <div class="passenger-form-section">
+                <h2 class="checkout-title">Yolcu Bilgileri</h2>
+                <p>
+                    Lütfen seçtiğiniz <strong>(@passengers.Count adet)</strong> koltuk için yolcu bilgilerini giriniz.
+                </p>
+
+
+
+
+                <EditForm EditContext="editContext" OnValidSubmit="HandleValidSubmit">
+                    <DataAnnotationsValidator />
+
+                    
+                    <ValidationSummary />
+
+                    
+                    @if (!string.IsNullOrEmpty(formErrorMessage))
+                    {
+                        <div class="form-error-message">
+                            @formErrorMessage
+                        </div>
+                    }
+
+                    @for (int i = 0; i < passengers.Count; i++)
+                    {
+                        var passenger = passengers[i];
+                        <div class="passenger-card">
+                            <div class="passenger-card-header">
+                                Koltuk @passenger.SelectedSeat.Label
+                                (@(passenger.SelectedSeat.Gender == Gender.K ? "Kadın" : "Erkek"))
+                            </div>
+                            <div class="passenger-card-body">
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label>Ad</label>
+                                        <InputText class="form-control" @bind-Value="passenger.FirstName" />
+                                        <ValidationMessage For="@(() => passenger.FirstName)" />
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Soyad</label>
+                                        <InputText class="form-control" @bind-Value="passenger.LastName" />
+                                        <ValidationMessage For="@(() => passenger.LastName)" />
+                                    </div>
+                                </div>
+
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label>TC Kimlik No</label>
+                                        <InputText class="form-control" @bind-Value="passenger.TCKimlik" />
+                                        <ValidationMessage For="@(() => passenger.TCKimlik)" />
+                                    </div>
+                                </div>
+
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label>E-posta</label>
+                                        <InputText type="email" class="form-control" @bind-Value="passenger.Email" />
+                                        <ValidationMessage For="@(() => passenger.Email)" />
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Telefon</label>
+                                        <InputText type="tel" class="form-control" @bind-Value="passenger.Phone" />
+                                        <ValidationMessage For="@(() => passenger.Phone)" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+
+                    <button type="submit" class="btn-submit-booking" disabled="@isSubmitting">
+                        @if (isSubmitting)
+                        {
+                            <span class="spinner"></span>
+                            <span>İşlem Sürüyor...</span>
+                        }
+                        else
+                        {
+                            <span>Rezervasyonu Tamamla</span>
+                        }
+                    </button>
+                </EditForm>
+            </div>
+
+            <div class="summary-section">
+                <div class="summary-card-sticky">
+                    <h2 class="checkout-title">Sefer Özeti</h2>
+                    <div class="trip-summary-card">
+                        <div class="summary-company">@BookingState.SelectedTrip?.Company</div>
+                        <div class="summary-route">
+                            <span>@BookingState.SelectedTrip?.DepartureCity</span>
+                            <span class="route-arrow">→</span>
+                            <span>@BookingState.SelectedTrip?.ArrivalCity</span>
+                        </div>
+                        <div class="summary-time">
+                            @BookingState.SelectedTrip?.DepartureTime.ToString("dd MMMM yyyy, HH:mm")
+                        </div>
+                        <hr />
+                        <div class="summary-seats-title">Seçili Koltuklar</div>
+                        <ul class="summary-seat-list">
+                            @foreach (var seat in BookingState.SelectedSeats)
+                            {
+                                <li>
+                                    Koltuk @seat.Label
+                                    <span>@(BookingState.SelectedTrip?.Price.ToString("C"))</span>
+                                </li>
+                            }
+                        </ul>
+                        <hr />
+                        <div class="summary-total">
+                            <span>TOPLAM</span>
+                            <span class="total-price">@GetTotalPrice()</span>
+                        </div>
+                    </div>
+                    <button class="btn-cancel" @onclick="CancelBooking">İptal Et</button>
+                </div>
+            </div>
+        }
+
+    </div>
+</div>
+
+
+@code {
+    private List<PassengerInfo> passengers = new();
+    private EditContext? editContext;
+    private bool isReady = false;
+    private bool isSubmitting = false;
+    private string? formErrorMessage;
+
+    /**/
+    protected override void OnInitialized()
+    {
+        if (BookingState.SelectedTrip == null || BookingState.SelectedSeats.Count == 0)
+        {
+            NavigationManager.NavigateTo("/");
+            return;
+        }
+
+        foreach (var seat in BookingState.SelectedSeats)
+        {
+            passengers.Add(new PassengerInfo { SelectedSeat = seat });
+        }
+
+        editContext = new EditContext(new { Passengers = passengers });
+        isReady = true;
+    }
+
+    private string GetTotalPrice()
+    {
+        if (BookingState.SelectedTrip == null) return "0.00 TL";
+        decimal total = BookingState.SelectedSeats.Count * BookingState.SelectedTrip.Price;
+        return total.ToString("C");
+    }
+
+
+    private async Task HandleValidSubmit()
+    {
+        
+        formErrorMessage = null;
+
+        if (BookingState.SelectedTrip == null)
+        {
+            formErrorMessage = "Sefer bilgisi bulunamadı. Lütfen işlemi baştan başlatın.";
+            return;
+        }
+
+        try
+        {
+            isSubmitting = true;
+
+            
+            string pnr = $"MCT-{DateTime.Now.Year}-{new Random().Next(100, 999)}";
+
+            var newReservation = new Reservation
+            {
+                PNR = pnr,
+                TripId = BookingState.SelectedTrip.Id,
+                ReservationDate = DateTime.Now,
+                SavedTrip = BookingState.SelectedTrip,
+                Passengers = passengers
+            };
+
+            
+            await StorageService.SaveReservationAsync(newReservation);
+
+            
+            BookingState.ClearBooking();
+
+            
+            NavigationManager.NavigateTo($"/confirmation/{pnr}");
+        }
+        catch (Exception)
+        {
+            
+            formErrorMessage = "Rezervasyon kaydedilirken bir hata oluştu. Lütfen tekrar deneyin.";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private void CancelBooking()
+    {
+        BookingState.ClearBooking();
+        NavigationManager.NavigateTo("/");
+    }
+}

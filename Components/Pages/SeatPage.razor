@@ -1,0 +1,306 @@
+﻿@page "/trips/{TripId}/seats"
+@rendermode InteractiveServer
+
+@using MCTicket.Models
+@using MCTicket.Services
+@using MCTicket.Components.Shared
+
+@inject TripService TripService
+@inject NavigationManager NavigationManager
+@inject BookingStateService BookingState
+@inject StorageService StorageService
+
+
+@if (currentTrip == null || isLoading)
+{
+    <div class="seat-page-loading">
+        <span class="spinner"></span> Sefer bilgileri yükleniyor...
+    </div>
+}
+else
+{
+    
+
+    <div class="trip-header">
+        <div class="header-company">@currentTrip.Company</div>
+        <div class="header-duration">
+            <div>@currentTrip.Duration</div>
+            <span>@currentTrip.DepartureCity → @currentTrip.ArrivalCity</span>
+        </div>
+        <div class="header-bustype">@currentTrip.BusType</div>
+        <div class="header-price">@currentTrip.Price.ToString("C")</div>
+        <button class="header-back-button" @onclick="GoBack">
+            <span class="arrow">←</span> Geri
+        </button>
+    </div>
+    <div class="seat-selection-wrapper">
+        <div class="bus-layout-container">
+            <div class="bus-front">Sürücü</div>
+            <div class="bus-layout @(currentTrip.BusType == "2+1" ? "bus-2-1" : "bus-2-2")">
+                @foreach (var seat in seats)
+                {
+                    if (seat.IsSpacer)
+                    {
+                        <div class="seat-spacer"></div>
+                    }
+                    else if (seat.IsAisle)
+                    {
+                        <div class="seat-aisle">Koridor</div>
+                    }
+                    else
+                    {
+                        <div class="@GetSeatClass(seat)" @onclick="() => HandleSeatClick(seat)">
+                            @seat.Label
+                        </div>
+                    }
+                }
+            </div>
+            <div class="bus-back"></div>
+        </div>
+        <div class="summary-container">
+            <div class="summary-card">
+                <div class="summary-header">
+                    <span>Lütfen koltuk seçin.</span>
+                </div>
+                <div class="summary-details">
+                    <p>Seçili Koltuklar: <strong>@GetSelectedSeatLabels()</strong></p>
+                    <p>Toplam Tutar: <strong class="total-price">@GetTotalPrice()</strong></p>
+                </div>
+                <div class="legend">
+                    <div class="legend-item"><span class="seat-icon available"></span> Boş Koltuk</div>
+                    <div class="legend-item"><span class="seat-icon selected"></span> Seçili Koltuk</div>
+                    <div class="legend-item"><span class="seat-icon booked-male"></span> Dolu Koltuk - Erkek</div>
+                    <div class="legend-item"><span class="seat-icon booked-female"></span> Dolu Koltuk - Kadın</div>
+                </div>
+                <button class="btn-confirm" @onclick="ConfirmSelection" disabled="@(selectedSeats.Count == 0)">
+                    Onayla ve Devam Et
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (!string.IsNullOrEmpty(seatErrorMessage))
+{
+    <div class="seat-error-message" @onclick="() => seatErrorMessage = null">
+        @seatErrorMessage
+    </div>
+}
+
+@if (showGenderModal && seatToSelect != null)
+{
+    <GenderModal OnClose="CloseModal"
+                 OnGenderSelect="HandleGenderSelected"
+                 AllowedGenders="allowedGenders" />
+}
+
+
+@code {
+    [Parameter]
+
+    //*6*/
+    public string TripId { get; set; } = "";
+
+    private Trip? currentTrip;
+    private List<Seat> seats = new();
+    private List<Seat> selectedSeats = new();
+    private bool isLoading = true;
+    private string? seatErrorMessage;
+
+    private bool showGenderModal = false;
+    private Seat? seatToSelect;
+    private List<Gender> allowedGenders = new() { Gender.K, Gender.E };
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        BookingState.ClearBooking();
+        isLoading = true;
+
+        
+        currentTrip = await TripService.GetTripByIdAsync(TripId);
+
+        if (currentTrip != null)
+        {
+
+            //*10*/
+            var allReservations = await StorageService.GetReservationsAsync();
+            var existingBookings = allReservations
+                .Where(r => r.TripId == TripId)
+                .SelectMany(r => r.Passengers)
+                .ToList();
+
+            GenerateSeatLayout(currentTrip, existingBookings);
+        }
+
+        isLoading = false;
+    }
+
+    private void GoBack()
+    {
+        NavigationManager.NavigateTo("/");
+    }
+
+    private void HandleSeatClick(Seat seat)
+    {
+        seatErrorMessage = null;
+
+        switch (seat.Status)
+        {
+            case SeatStatus.Booked:
+                seatErrorMessage = "Seçtiğiniz koltuk zaten alınmış, lütfen boş (beyaz renkli) koltuklardan birini seçin.";
+                break;
+
+            case SeatStatus.Available:
+                seatToSelect = seat;
+                CheckAdjacencyRules(seat);
+                showGenderModal = true;
+                break;
+
+            case SeatStatus.Selected:
+                seat.Status = SeatStatus.Available;
+                seat.Gender = Gender.B;
+                selectedSeats.Remove(seat);
+                break;
+        }
+    }
+
+    private void CheckAdjacencyRules(Seat seat)
+    {
+        allowedGenders = new List<Gender> { Gender.K, Gender.E };
+
+        if (!seat.AdjacentSeatNumber.HasValue)
+        {
+            return;
+        }
+
+        var adjacentSeat = seats.FirstOrDefault(s =>
+            s.SeatNumber == seat.AdjacentSeatNumber.Value &&
+            (s.Status == SeatStatus.Booked || s.Status == SeatStatus.Selected));
+
+        if (adjacentSeat != null)
+        {
+            if (adjacentSeat.Gender == Gender.K)
+            {
+                allowedGenders = new List<Gender> { Gender.K };
+            }
+            else if (adjacentSeat.Gender == Gender.E)
+            {
+                allowedGenders = new List<Gender> { Gender.E };
+            }
+        }
+    }
+
+    private void HandleGenderSelected(Gender selectedGender)
+    {
+        if (seatToSelect != null)
+        {
+            seatToSelect.Status = SeatStatus.Selected;
+            seatToSelect.Gender = selectedGender;
+            selectedSeats.Add(seatToSelect);
+        }
+        CloseModal();
+    }
+
+    private void CloseModal()
+    {
+        showGenderModal = false;
+        seatToSelect = null;
+    }
+
+    private void ConfirmSelection()
+    {
+        if (currentTrip == null || selectedSeats.Count == 0)
+        {
+            seatErrorMessage = "Devam etmek için en az 1 koltuk seçmelisiniz.";
+            return;
+        }
+        BookingState.SelectedTrip = currentTrip;
+        BookingState.SelectedSeats = selectedSeats;
+        NavigationManager.NavigateTo("/checkout");
+    }
+
+    private string GetSeatClass(Seat seat)
+    {
+        return seat.Status switch
+        {
+            SeatStatus.Available => "seat available",
+            SeatStatus.Selected => "seat selected",
+            SeatStatus.Booked => $"seat booked {(seat.Gender == Gender.K ? "booked-female" : "booked-male")}",
+            _ => "seat"
+        };
+    }
+
+    private string GetSelectedSeatLabels()
+    {
+        return selectedSeats.Count == 0
+            ? "Yok"
+            : string.Join(", ", selectedSeats.Select(s => s.Label));
+    }
+
+    private string GetTotalPrice()
+    {
+        if (currentTrip == null) return "0.00 TL";
+        decimal total = selectedSeats.Count * currentTrip.Price;
+        return total.ToString("C");
+    }
+
+
+    private void GenerateSeatLayout(Trip trip, List<PassengerInfo> existingBookings)
+    {
+        seats.Clear();
+        int totalSeats = trip.TotalSeats;
+        int seatNum = 1;
+
+        if (trip.BusType == "2+1")
+        {
+            for (int row = 0; row < 12; row++)
+            {
+                seats.Add(CreateSeat(seatNum++, existingBookings));
+                seats.Add(new Seat { IsAisle = true });
+                var seatA = CreateSeat(seatNum++, existingBookings);
+                var seatB = CreateSeat(seatNum++, existingBookings);
+                seatA.AdjacentSeatNumber = seatB.SeatNumber;
+                seatB.AdjacentSeatNumber = seatA.SeatNumber;
+                seats.Add(seatA);
+                seats.Add(seatB);
+            }
+        }
+        else
+        {
+            for (int row = 0; row < 10; row++)
+            {
+                var seatA = CreateSeat(seatNum++, existingBookings);
+                var seatB = CreateSeat(seatNum++, existingBookings);
+                seatA.AdjacentSeatNumber = seatB.SeatNumber;
+                seatB.AdjacentSeatNumber = seatA.SeatNumber;
+                seats.Add(seatA);
+                seats.Add(seatB);
+
+                seats.Add(new Seat { IsAisle = true });
+
+                var seatC = CreateSeat(seatNum++, existingBookings);
+                var seatD = CreateSeat(seatNum++, existingBookings);
+                seatC.AdjacentSeatNumber = seatD.SeatNumber;
+                seatD.AdjacentSeatNumber = seatC.SeatNumber;
+                seats.Add(seatC);
+                seats.Add(seatD);
+            }
+        }
+    }
+    //*9*/
+    private Seat CreateSeat(int seatNum, List<PassengerInfo> existingBookings)
+    {
+        var seat = new Seat { SeatNumber = seatNum };
+
+        var existingBooking = existingBookings.FirstOrDefault(p => p.SelectedSeat.SeatNumber == seatNum);
+
+        if (existingBooking != null)
+        {
+            seat.Status = SeatStatus.Booked;
+            seat.Gender = existingBooking.SelectedSeat.Gender;
+        }
+
+        return seat;
+    }
+}

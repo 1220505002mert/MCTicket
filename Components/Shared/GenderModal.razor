@@ -1,0 +1,59 @@
+﻿@using MCTicket.Models
+
+<div class="modal-backdrop" @onclick="OnClose"></div>
+<div class="modal-content">
+    <div class="modal-header">
+        <h5>Cinsiyet Seçimi</h5>
+        <button class="btn-close" @onclick="OnClose">×</button>
+    </div>
+    <div class="modal-body">
+        <p>Lütfen yolcu cinsiyetini seçiniz.</p>
+        <div class="gender-buttons">
+            <button class="btn-gender female @(GetButtonClass(Gender.K))"
+                    @onclick="() => SelectGender(Gender.K)"
+                    disabled="@(!AllowedGenders.Contains(Gender.K))">
+                Kadın
+            </button>
+            <button class="btn-gender male @(GetButtonClass(Gender.E))"
+                    @onclick="() => SelectGender(Gender.E)"
+                    disabled="@(!AllowedGenders.Contains(Gender.E))">
+                Erkek
+            </button>
+        </div>
+        @if (AllowedGenders.Count == 1)
+        {
+            <div class="gender-rule-info">
+                * Yan koltuk <strong>@(AllowedGenders.First() == Gender.K ? "Kadın" : "Erkek")</strong> yolcuya ait olduğu için sadece
+                <strong>@(AllowedGenders.First() == Gender.K ? "Kadın" : "Erkek")</strong> seçebilirsiniz.
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+
+    //*7*/
+    [Parameter]
+    public List<Gender> AllowedGenders { get; set; } = new() { Gender.K, Gender.E };
+
+    [Parameter]
+    public EventCallback<Gender> OnGenderSelect { get; set; }
+
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private Gender? selectedGender;
+
+    private void SelectGender(Gender gender)
+    {
+        selectedGender = gender;
+        
+        OnGenderSelect.InvokeAsync(gender);
+    }
+
+    private string GetButtonClass(Gender gender)
+    {
+        return selectedGender == gender ? "selected" : "";
+    }
+}

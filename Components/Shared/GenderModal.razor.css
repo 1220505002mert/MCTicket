@@ -1,0 +1,120 @@
+﻿/* Arka planı karartan katman */
+.modal-backdrop {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 1040;
+}
+
+/* Modal'ın kendisi (popup) */
+.modal-content {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+    z-index: 1050;
+    width: 90%;
+    max-width: 400px;
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid #e9ecef;
+}
+
+    .modal-header h5 {
+        margin: 0;
+        font-size: 1.25rem;
+    }
+
+.btn-close {
+    border: none;
+    background: transparent;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #888;
+    cursor: pointer;
+    padding: 0;
+}
+
+.modal-body {
+    padding: 1.5rem;
+}
+
+    .modal-body p {
+        margin-top: 0;
+        margin-bottom: 1.5rem;
+        text-align: center;
+        font-size: 1rem;
+    }
+
+.gender-buttons {
+    display: flex;
+    gap: 1rem;
+}
+
+.btn-gender {
+    flex: 1; /* Eşit yer kapla */
+    padding: 0.75rem;
+    font-size: 1rem;
+    font-weight: 600;
+    border: 2px solid transparent;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+    .btn-gender:disabled {
+        background-color: #e9ecef;
+        border-color: #ced4da;
+        color: #6c757d;
+        cursor: not-allowed;
+        opacity: 0.7;
+    }
+
+    /* Kadın Butonu */
+    .btn-gender.female {
+        background-color: #fde9f2;
+        border-color: #e83e8c;
+        color: #e83e8c;
+    }
+
+        .btn-gender.female:not(:disabled):hover,
+        .btn-gender.female.selected {
+            background-color: #e83e8c;
+            color: #fff;
+        }
+
+    /* Erkek Butonu */
+    .btn-gender.male {
+        background-color: #e6f2ff;
+        border-color: #007bff;
+        color: #007bff;
+    }
+
+        .btn-gender.male:not(:disabled):hover,
+        .btn-gender.male.selected {
+            background-color: #007bff;
+            color: #fff;
+        }
+
+/* Kural bilgilendirmesi */
+.gender-rule-info {
+    margin-top: 1.5rem;
+    padding: 0.75rem;
+    background-color: #fff3cd;
+    border: 1px solid #ffeeba;
+    border-radius: 6px;
+    color: #856404;
+    font-size: 0.9rem;
+    text-align: center;
+}

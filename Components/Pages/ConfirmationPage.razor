@@ -1,0 +1,86 @@
+﻿@page "/confirmation/{PNR}"
+@rendermode InteractiveServer
+
+@using MCTicket.Models
+@using MCTicket.Services
+
+@inject StorageService StorageService
+@inject NavigationManager NavigationManager
+
+<div class="confirmation-wrapper">
+    @if (reservation == null)
+    {
+        <div class="confirmation-card">
+            <h1 class="conf-title error">Rezervasyon Bulunamadı</h1>
+            <p>PNR kodu @PNR ile eşleşen bir rezervasyon bulunamadı veya rezervasyon yüklenirken bir sorun oluştu.</p>
+            <button class="btn-home" @onclick="GoHome">Ana Sayfaya Dön</button>
+        </div>
+    }
+    else
+    {
+        <div class="confirmation-card">
+            <div class="conf-icon">✓</div>
+            <h1 class="conf-title success">Rezervasyon Tamamlandı!</h1>
+            <p class="conf-subtitle">
+                Bizi tercih ettiğiniz için teşekkür ederiz. Rezervasyon özetiniz aşağıdadır.
+            </p>
+
+            <div class="conf-pnr">
+                <span>PNR Kodunuz:</span>
+                <strong>@reservation.PNR</strong>
+            </div>
+
+            <div class="conf-section">
+                <h3>Sefer Bilgileri</h3>
+                <p><strong>Firma:</strong> @reservation.SavedTrip?.Company</p>
+                <p>
+                    <strong>Güzergah:</strong>
+                    @reservation.SavedTrip?.DepartureCity → @reservation.SavedTrip?.ArrivalCity
+                </p>
+                <p>
+                    <strong>Tarih:</strong>
+                    @reservation.SavedTrip?.DepartureTime.ToString("dd MMMM yyyy, HH:mm")
+                </p>
+            </div>
+
+            <div class="conf-section">
+                <h3>Yolcu Bilgileri</h3>
+                @foreach (var passenger in reservation.Passengers)
+                {
+                    <div class="passenger-summary">
+                        <strong>Koltuk @passenger.SelectedSeat.Label:</strong>
+                        <span>@passenger.FirstName @passenger.LastName</span>
+                        <span>(@(passenger.SelectedSeat.Gender == Gender.K ? "Kadın" : "Erkek"))</span>
+                    </div>
+                }
+            </div>
+
+            <button class="btn-home" @onclick="GoHome">Yeni Rezervasyon</button>
+        </div>
+    }
+</div>
+
+@code {
+
+    //*8*/
+    [Parameter]
+    public string PNR { get; set; } = "";
+
+    private Reservation? reservation;
+
+    protected override async Task OnInitializedAsync()
+    {
+     
+        
+        //*18*/
+        var allReservations = await StorageService.GetReservationsAsync();
+
+        
+        reservation = allReservations.FirstOrDefault(r => r.PNR == PNR);
+    }
+
+    private void GoHome()
+    {
+        NavigationManager.NavigateTo("/");
+    }
+}

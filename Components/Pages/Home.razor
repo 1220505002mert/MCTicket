@@ -1,0 +1,186 @@
+﻿@page "/"
+@rendermode InteractiveServer
+
+@inject MCTicket.Services.TripService TripService
+@inject NavigationManager NavigationManager
+
+
+
+<div class="search-container">
+    
+    <h1 class="search-title">MCTicket - Güvenli Yolculuk</h1>
+    <h2 class="search-subtitle">Nereye gitmek istersiniz?</h2>
+
+    <div class="search-form-wrapper">
+        <div class="search-field">
+            <label for="departure">Kalkış Yeri</label>
+            <select id="departure" @bind="selectedDepartureCity" class="form-control">
+                <option value="">Kalkış Yeri Seçin...</option>
+                @if (DepartureCityOptions != null)
+                {
+                    @foreach (var city in DepartureCityOptions)
+                    {
+                        <option value="@city">@city</option>
+                    }
+                }
+            </select>
+        </div>
+
+        <div class="search-field">
+            <label for="arrival">Varış Yeri</label>
+            <select id="arrival" @bind="selectedArrivalCity" class="form-control">
+                <option value="">Varış Yeri Seçin...</option>
+                @if (ArrivalCityOptions != null)
+                {
+                    @foreach (var city in ArrivalCityOptions)
+                    {
+                        <option value="@city">@city</option>
+                    }
+                }
+            </select>
+        </div>
+
+        <div class="search-field">
+            <label for="date">Yolculuk Tarihi</label>
+           
+            <input type="date" id="date" @bind="selectedDate" class="form-control" />
+        </div>
+
+        <button class="search-button" @onclick="HandleSearchAsync" disabled="@isLoading">
+            @if (isLoading)
+            {
+                <span class="spinner"></span>
+            }
+            else
+            {
+                <span>Sefer Ara</span>
+            }
+        </button>
+    </div>
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="error-message">@errorMessage</div>
+    }
+</div>
+
+
+<div class="results-container">
+    @if (isSearching)
+    {
+        <div class="loading-results">Seferler aranıyor...</div>
+    }
+    else if (searchCompleted && searchResults.Count == 0)
+    {
+        <div class="no-results">Bu kriterlere uygun sefer bulunamadı.</div>
+    }
+    else if (searchResults.Count > 0)
+    {
+        <h3 class="results-title">Arama Sonuçları</h3>
+        <div class="trip-list">
+            @foreach (var trip in searchResults)
+            {
+                <div class="trip-card">
+                    <div class="trip-company">@trip.Company</div>
+                    <div class="trip-details">
+                        <div class="trip-time">
+                            <span class="time">@trip.DepartureTime.ToString("HH:mm")</span>
+                            <span class="duration">(@trip.Duration)</span>
+                        </div>
+                        <div class="trip-route">
+                            <span>@trip.DepartureCity</span>
+                            <span class="route-arrow">→</span>
+                            <span>@trip.ArrivalCity</span>
+                        </div>
+                    </div>
+                    <div class="trip-info">
+                        <span class="bus-type">@trip.BusType</span>
+                        <span class="price">@trip.Price.ToString("C")</span>
+                    </div>
+
+                  
+                    <button class="select-seat-button" @onclick="() => GoToSeatSelection(trip.Id)">
+                        Koltuk Seç
+                    </button>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    
+    @inject MCTicket.Services.TripService TripService
+    @inject NavigationManager NavigationManager
+
+    
+    private string? selectedDepartureCity;
+    private string? selectedArrivalCity;
+    
+    private DateTime selectedDate = DateTime.Today;
+    private List<string> allCities = new();
+    private List<Models.Trip> searchResults = new();
+
+   
+    private bool isLoading = true;
+    private bool isSearching = false;
+    private bool searchCompleted = false;
+    private string? errorMessage;
+
+    //*4*/
+    protected override async Task OnInitializedAsync()
+    {
+        if (TripService != null)
+        {
+            allCities = await TripService.GetCitiesAsync();
+            isLoading = false;
+        }
+    }
+
+    
+    private List<string> DepartureCityOptions => allCities
+        .Where(c => c != selectedArrivalCity)
+        .ToList();
+
+    private List<string> ArrivalCityOptions => allCities
+        .Where(c => c != selectedDepartureCity)
+        .ToList();
+
+   
+    private async Task HandleSearchAsync()
+    {
+        if (TripService == null) return;
+
+        if (string.IsNullOrEmpty(selectedDepartureCity) || string.IsNullOrEmpty(selectedArrivalCity))
+        {
+            errorMessage = "Lütfen kalkış ve varış yeri seçiniz.";
+            return;
+        }
+
+        if (selectedDepartureCity == selectedArrivalCity)
+        {
+            errorMessage = "Kalkış ve varış yeri aynı olamaz.";
+            return;
+        }
+
+        errorMessage = null;
+        isSearching = true;
+        searchCompleted = false;
+        searchResults.Clear();
+
+        
+        searchResults = await TripService.SearchTripsAsync(selectedDepartureCity, selectedArrivalCity, selectedDate);
+
+        isSearching = false;
+        searchCompleted = true;
+    }
+
+    //*5*/
+    private void GoToSeatSelection(string tripId)
+    {
+        if (NavigationManager != null)
+        {
+            NavigationManager.NavigateTo($"/trips/{tripId}/seats");
+        }
+    }
+}
